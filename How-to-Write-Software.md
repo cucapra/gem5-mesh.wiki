@@ -39,15 +39,16 @@ To be determined.
 ## Debugging
 
 # Common errors
-`gem5.opt: build/RVSP/cpu/io/iew.cc:258: void IEW::doWriteback(): Assertion `0' failed.` is a segfault. 
+`gem5.opt: build/RVSP/cpu/io/iew.cc:258: void IEW::doWriteback(): Assertion 0 failed.` is a segfault. 
 
 # Remote GDB
 
 Sometimes you can gdb into the software running on top of gem5. But haven't gotten to work with our software yet.
 
-> Run gem5 normally in one shell (running <software binary, build with -g>)
-> In another shell:
-> gdb <software binary, built with -g>
-> set remote Z-packet on
-> target remote 127.0.0.1:7000
-> c
+- Run gem5 normally in one shell (running <software binary, build with -g>)
+
+- In another shell:
+- gdb <software binary, built with -g>
+- set remote Z-packet on
+- target remote 127.0.0.1:7000
+- c
