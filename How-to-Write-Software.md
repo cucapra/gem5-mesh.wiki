@@ -38,10 +38,10 @@ To be determined.
 
 ## Debugging
 
-# Common errors
+### Common errors
 `gem5.opt: build/RVSP/cpu/io/iew.cc:258: void IEW::doWriteback(): Assertion 0 failed.` is a segfault. 
 
-# Remote GDB
+### Remote GDB
 
 Sometimes you can gdb into the software running on top of gem5. But haven't gotten to work with our software yet.
 
