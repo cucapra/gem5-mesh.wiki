@@ -1,6 +1,20 @@
 A document describing how to port parallel code (OpenMP, DOALL) to the proposed architecture. Each section gives guideline on how to think about the porting process. If you have a guideline in mind, please add it as a new section.
 
-## Pthread Style
+## Pthread Programming
+
+To run programs on the manycore model we write software using pthreads (rather than OpenMP for example). Pthreads are used for both baseline manycore code and vectorized code. Importantly, pthreads let us customize each core configuration so that it can fit nicely in a vector group (elaborated below).
+
+There are a few helper functions and templates that facilitate ease of use. The main function is only run on CPU0 and is responsible for allocating memory for the kernel and launching pthreads on other cores with pointers to the allocated memory. You can use either `malloc` or `malloc_cache_aligned` to allocate memory. `malloc_cache_aligned` gaurentees that the array start at the beginning of a cache line and can improve performance, but is not necessary as long as you know what you're doing when doing vector prefetching (described below). A helper function `launch_kernel` will create a pthread on each specified core in the function along with arguments and kernel that you want to run. The function blocks until all threads have completed.
+
+The recommended template is create a `kernel.h` file that implements the following three functions and a struct. Defining these lets you use `launch_kernel` effectively.
+- `Kern_Args` to hold all of the kernel arguments
+- `Kern_Args* construct_args(args)` to pack all of the kernel args
+- `void* pthread_kernel()` to launch the kernel via pthreads
+- `void kernel(args)` the actual implement kernel that looks like a normal function signature
+
+For smaller kernels, they may be an issue with the thread mapping to cores. In the model a new threads is assigned to the lowest numbered core that is not currently running a thread. So if the kernel is very small then threads may just keep getting mapped to the same core as it quickly finishes each one. A barrier can be helpful in this case i.e., `pthread_barrier_wait()`. Note that a pthread cannot be allocated on CPU0, so you will just do a normal function call of `kernel()` to start. `launch_kernel` takes care of this nuance.
+
+To access pthreads and the helper functions include `<pthread.h>` and `pthread_launch.h`.
 
 ## Declaring Vector Groups
 
@@ -111,6 +125,12 @@ The proposed architecture is in a somewhat unique scenario where we can deconfig
 ## Reductions
 
 To be determined.
+
+## Profiling
+
+The gem5 simulator reports statistic of the simulated run (cycles, llc_misses, etc.) that are useful in comparisons with other simulated systems. These can be found in `path/to/results/stats.txt`. In many kernels the start of time of allocating memory and launching pthreads consumes a significant amount of simulation time. We would like to not record this in our performance statistics especially for smaller kernels. We use custom instructions to turn the statistic monitoring on and off at the boundaries of the critical section of the program. The instructions are encapsulated in the macros `stats_on()` and `stats_off()` from `bind_defs.h`.
+
+Stats should only be turned on and off by a single thread. It's important to make sure the other threads are done or close to done when profiling is turned off. A `pthread_barrier_wait` can be useful in this scenario.
 
 ## Debugging
 
