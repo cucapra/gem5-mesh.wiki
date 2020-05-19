@@ -6,6 +6,10 @@ A document describing how to port parallel code (OpenMP, DOALL) to the proposed 
 
 ## Using Vector Groups
 
+## Control Flow
+
+Unconditional jumps and predication supported in vector cores. Give example usage.
+
 ## Optimizing for Memory Hierarchy
 
 ## Prefetching
