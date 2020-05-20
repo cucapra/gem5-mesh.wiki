@@ -43,6 +43,45 @@ void pthread_kernel(int ptid_x, int ptid_y, int pdim_x, int pdim_y) {
 
 ## Using Vector Groups
 
+There are two types of cores per vector group: a single scalar core and some number of vector cores corresponding to the desired vector length. The general execution model is that the scalar core will direct control and fetch memory on behalf of the vector cores. Directing control and fetching memory achieves energy efficiency and performance respectively, but there is some cross-play, which will be described later.
+
+### Two Sets of Code
+
+A programmer must write two sets of code: one that will run on the single scalar core and one that will run on all of the vector cores. We have a compiler pass to help facilitate the fusion of these into a single program.
+
+### Directing Control
+
+The scalar core can command the vector cores to execute a chunk of vector core code using the `ISSUE_VINST` macro. The usage is to specify a label (a.k.a. an eventual PC address) representing a block of code you want the vector cores to run.
+
+```c
+  // scalar code (only runs on the scalar core!)
+  ISSUE_VINST(fable0);
+
+  // vector code (only runs on vector cores!)
+  fable0:
+    c = a + b;
+```
+
+Loop bodies, especially ones within complex loop nests become hard to do this linking manually. The compiler pass will help.
+
+### Fetching memory
+
+Although the vector cores can fetch their own memory, it is often faster to have the scalar core prefetch the memory ahead of time for the vector cores to use. The `VPREFETCH_L` macro enables the scalar core to fetch data from global memory into each vector cores local scratchpad. The full usage will be described later, but a simple example is given below.
+
+```c
+  // scalar code (only runs on the scalar core!)
+  VPREFETCH_L(0, aPtr, 0, VLEN, 0);
+  VPREFETCH_L(1, bPtr, 0, VLEN, 0);
+
+  ISSUE_VINST(fable0);
+
+  // vector code (only runs on vector cores!)
+  fable0:
+    a = scratchpad[0];
+    b = scratchpad[1];
+    c = a + b;
+```
+
 ## Control Flow in Vector Cores
 
 Vector groups cannot run conventional control flow where each core can conditionally branch their own way. All cores in a vector group must be running the same code and thus follow exactly the same control flow. In a perfect world, there would be no control flow and each core could just do straight-line code. Sadly this is not the case for interesting kernels, so we support various control constructs to support somewhat interesting control flow in vector cores. Three are listed below. Note that scalar cores can still do all ordinary control flow without any extra modification.
