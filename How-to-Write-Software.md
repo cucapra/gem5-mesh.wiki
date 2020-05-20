@@ -82,6 +82,12 @@ Although the vector cores can fetch their own memory, it is often faster to have
     c = a + b;
 ```
 
+### Performance
+
+It's very easy to have the scalar core bottleneck the execution. Often, a scalar core will run more instructions per iteration than the corresponding vector cores. This means that we can't issue vector commands fast enough to keep the vector cores busy. Low utilization is the bane of vector architectures, so the programmer should take steps to avoid larger code length for the scalar core relative to the vector core.
+
+To identify this bottleneck you will see a lot of mesh input stalls. You can confirm this by looking at the distance between vector issue commands in the gem5 trace (enable trace using command line argument `--debug-flags=Mesh`). You can also look at the disassembly to estimate, but this only will give static instruction counts and not dynamic instruction counts (i.e., how many instructions are actually run due to looping). Currently, there's not best practice to quickly identify.
+
 ## Control Flow in Vector Cores
 
 Vector groups cannot run conventional control flow where each core can conditionally branch their own way. All cores in a vector group must be running the same code and thus follow exactly the same control flow. In a perfect world, there would be no control flow and each core could just do straight-line code. Sadly this is not the case for interesting kernels, so we support various control constructs to support somewhat interesting control flow in vector cores. Three are listed below. Note that scalar cores can still do all ordinary control flow without any extra modification.
@@ -125,11 +131,60 @@ The memory hierarchy in descending order include DRAM, LLC, and a local scratchp
 
 You can read and write to your local scratchpad by using your own physical thread id to access the scratchpad pointer. You can also access another cores scratchpad by using its physical thread id (e.g., `getSpAddr(ptid + 1, 0)`) to access the scratchpad of the neighbor to the right of you.
 
-Loads not to the scratchpad region are to the LLC or DRAM by default (depending on if the address has been cached yet).
+Accesses not to the scratchpad region are to the LLC or DRAM by default (depending on if the address has been cached yet).
 
 ## Prefetching
 
+Prefetching can be used by the scalar core to get significant speedups. The programmer can initiate a fetch from a global memory address into a specific scratchpad in the vector group. For certain programs, we can do this prefetching well ahead of when the vector core will actually need the data, and avoid any load-use stalls in the vector cores. Load-use stalls are particularly bad in vector cores because they can also delay the instruction stream between cores, so best to avoid them.
 
+### Vector Prefetching
+
+One could perform a single memory access per prefetch instruction, but this would increase the scalar code size linearly with the number of cores in the vector group. As mentioned previously, this large scalar code size may lead to low vector core utilization because we can't issue vector commands fast enough to keep the vector cores busy.
+
+Vector prefetching partially resolves the aforementioned issue. It allows to prefetch multiple elements per prefetch instruction on the scalar core, which will reduce the code size and hopefully become more inline with the vector core code size. A vector prefetch instructions specifies: the base scratchpad offset, the base global memory address, the base core offset in the vector group, the number of loads to perform, and extra config bits.
+
+```c
+  VPREFETCH_L(<Base Scratchpad Offset>, <Base Memory Offset>, <Base Core Offset>, <Num Loads>, <Config>);
+```
+
+The config bits currently specify whether we are doing a 'horizontal' or 'vertical' vector prefetch. A horizontal prefetch fetches consecutive elements to the same scratchpad offset in consecutive cores. A vertical prefetch fetches consecutive elements to the consecutive scratchpad offsets in the same core. A combination of these two and single length prefetches are enough to map to every memory access pattern with various performance. We could extend the hardware to allow other vector prefetch patterns in between horizontal and vertical, but we don't due to potential hardware complexity.
+
+A horizontal and vertical prefetch are shown below. Only the config bit needs to change between them.
+
+```c
+  // horizontal fetch one element to each core in a group of 4
+  VPREFETCH_L(0, aPtr, 0, 4, 0);
+  
+  // vertical fetch four elements to a single core
+  VPREFETCH_L(0, aPtr, 0, 4, 1);
+```
+
+If you want to fetch 4 elements to each of the four cores the two might look like the following.
+
+```c
+  // horizontal, iterate over memory offsets
+  for (int i = 0; i < 4; i++) {
+    VPREFETCH_L(i, aPtr + i, 0, 4, 0);
+  }
+  
+  // vertical, iterate over core offset
+  for (int i = 0; i < 4; i++) {
+    VPREFETCH_L(0, aPtr, i, 4, 1);
+  }
+```
+
+### Vector Prefetching Interaction with Cache Lines
+
+Global memory is generally stored in lines in a cache. If we want to use the cached memory (which we definitely do), we need to abide by the restrictions it imposes. For example, we cannot load more elements than the size of the cache line because then we would be accesses two cache lines with a single request, which is impractical. In our system, the cache line size if 16 and thus the number of loads per prefetch cannot exceed 16.
+
+Another challenge is that we can potentially reach the edge of a cache line even if the prefetch length doesn't exceed the cache line size. If the base offset of the request starts in the middle of a cache line this failure case could occur. You try to align you memory with cache lines (i.e., with `malloc_cache_aligned`), but you generally can't practically do this for every program. To resolve this, a programmer can issue two requests, one that fetches from one side of the cache line boundary, and one that fetches from the other side. We denote these two as `VPREFETCH_L`(prefetch left) and `VPREFETCH_R` (prefetch right).
+
+```c
+  VPREFETCH_L(0, aPtr, 0, 16, 0);
+  VPREFETCH_R(0, aPtr, 0, 16, 0);
+```
+ 
+The same arguments can be provided by both and memory unit will resolve how to split the vector request up about the cache line boundary. Sometimes all of the data falls within the first cache line in which case the memory unit will convert the second prefetch to a `nop`. This works for both horizontal and vertical prefetching.
 
 ## Declaring a Frame
 
