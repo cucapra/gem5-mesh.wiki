@@ -121,6 +121,10 @@ In general all three approaches are not performant compared to straight-line cod
 
 ## Optimizing for Memory Hierarchy
 
+The memory hierarchy in descending order include DRAM, LLC, and a local scratchpad (4KB). The local scratchpad does not automatically cache values loaded by the program. Instead, the programmer must manually store data into the scratchpad to save for later. Some scratchpad helper functions are included in `spad.h`. Before accessing the scratchpad, you should initialize them with `initScratchpads()` and then a base pointer to the scratchpad memory space can be obtained using `getSpAddr(<pad#>, <offset>)`.
+
+
+
 ## Prefetching
 
 ## Declaring a Frame
