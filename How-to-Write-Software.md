@@ -186,9 +186,47 @@ Another challenge is that we can potentially reach the edge of a cache line even
  
 The same arguments can be provided by both and memory unit will resolve how to split the vector request up about the cache line boundary. Sometimes all of the data falls within the first cache line in which case the memory unit will convert the second prefetch to a `nop`. This works for both horizontal and vertical prefetching.
 
-## Declaring a Frame
+## Frames
 
-## Using Frames
+How do the vector cores know when the data prefetch for them has arrived? In an ordinary cache this would be trivial due to the metadata stored for every cache line. A scratchpad does not include this metadata (part of it's efficiency) and thus it becomes non-trivial to track.
+
+Instead of having ready metadata for each word in the scratchpad, we do coarse grain tracking of which words are ready. A single counter can be used to track whether x consecutive loads have arrived, which is much more efficient in terms of hardware complexity than precisely tracking when each word has arrived. This limits how fast we can access the words, but since the data was prefetched well ahead of time anyway it's likely not an issue.
+
+We call these coarsely tracked regions, a frame. The programmer can set the hardware frame size that they desire using the `PREFETCH_EPOCH` macro as shown below.
+
+```c
+  // set the number of frames and the size of each one
+  int prefetchMask = (NUM_REGIONS << PREFETCH_NUM_REGION_SHAMT) | (REGION_SIZE << PREFETCH_REGION_SIZE_SHAMT);
+  // configure the core with this frame settings
+  PREFETCH_EPOCH(prefetchMask);
+
+  // make sure all cores have done this before prefetching
+  pthread_barrier_wait(&start_barrier);
+```
+
+### Frames in Vector Cores
+
+The scalar core doesn't have to change itself much for frames (TODO implicit sync). Vector cores must wait for frames to fill up and free them using the `FRAME_START` and `REMEM` macros respectively. An example use is shown below.
+
+```c
+    // software frame size, potentially decoupled from hardware frame size?
+    int frameSize = 2;
+
+    // wait for 2 consecutive elements to enter the scratchpad
+    FRAME_START(frameSize);
+    
+    // load values from the ready scratchpad frame
+    a = scratchpad[0];
+    b = scratchpad[1];
+
+    // perform computation
+    c = a + b;
+
+    // free the frame so we can prefetch new data into that part of the scratchpad
+    REMEM(frameSize);
+```
+
+Currently there is a decoupling between how many elements you wait for and free in the frame, but generally it needs to be related to hardware frame size declared with `PREFETCH_EPOCH` to work, better if it's the same value!
 
 ## The Stack
 
