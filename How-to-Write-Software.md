@@ -18,6 +18,29 @@ To access pthreads and the helper functions include `<pthread.h>` and `pthread_l
 
 ## Declaring Vector Groups
 
+All cores begin their pthread execution as independent cores. A programmer can choose to configure cores into a vector group before running the critical section of the kernel to gain performance and energy efficiency. The `VECTOR_EPOCH` macro represents an instruction to configure the core in vector mode. A mask must be provided to the macro specifying how exactly the current core fits into a vector group. Two helper functions are used to develop this mask: `vector_group_template_*()`, which declares the shape and locations of the vector groups and `getSIMDMask()` which figures out how a core fits into those declared groups. The `*` refers to a particular configuration that has been pre-developed (currently vector lengths of 4 and 16 are supported in a 64 core simulation). Instead of using a pre-developed configuration you can manually declare one group at a time using the `rect_vector_group()` helper function.
+
+In general a flow might look like the following within a pthread shell where the global core tids and mesh dimensions are known. It is also important to return the core back to normal mode after the critical section has completed. This requires the use of the `DEVEC` macro, which maps to a custom instruction to reset the core configuration.
+
+```c
+void pthread_kernel(int ptid_x, int ptid_y, int pdim_x, int pdim_y) {
+  // determine which vector group this core should fall into (if any)
+  int used = vector_group_template_4(ptid_x, ptid_y, pdim_x, pdim_y, 
+    &vtid, &vtid_x, &vtid_y, &is_da, &orig_x, &orig_y, &master_x, &master_y, &unique_id, &total_groups);
+
+  if (used) {
+     // configure the core for vector mode 
+     int mask = getSIMDMask(master_x, master_y, orig_x, orig_y, vtid_x, vtid_y, vdim_x, vdim_y, is_da);
+     VECTOR_EPOCH(mask);
+
+     // run critical section
+
+     // deconfigure core back to normal mode
+     DEVEC(<unique_name>);
+  }
+}
+```
+
 ## Using Vector Groups
 
 ## Control Flow in Vector Cores
