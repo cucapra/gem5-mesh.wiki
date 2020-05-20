@@ -24,15 +24,15 @@ To access pthreads and the helper functions include `<pthread.h>` and `pthread_l
 
 Vector groups cannot run conventional control flow where each core can conditionally branch their own way. All cores in a vector group must be running the same code and thus follow exactly the same control flow. In a perfect world, there would be no control flow and each core could just do straight-line code. Sadly this is not the case for interesting kernels, so we support various control constructs to support somewhat interesting control flow in vector cores. Three are listed below. Note that scalar cores can still do all ordinary control flow without any extra modification.
 
-# Unconditional Direct Jumps
+### Unconditional Direct Jumps
 
 Function calls are allowed because each core will follow this call. However, indirect function calls requiring a vtable (like in C++ function overloading) are not allowed because they may jump to different places. You can call a function as you would on a conventional processor.
 
-# Convergent Conditional Branches
+### Convergent Conditional Branches
 
 Conditional branches (i.e., if/else) are allowed as long as the programmer is certain that each core will branch the same way. A local iterator has this behavior for example. All branches are allowed except those that map to beqz, which is due to our assembly pass. This extra clause might be annulled after a fancier compiler is up and running. Again, you can generally use if/else statements as you would in an ordinary core.
 
-# Predication
+### Predication
 
 There many be scenarios where you application contains edge case that will not result in each core following the same control flow. Predication can be used in this scenario, where every instruction is fetched and issued, but only the instructions on the effective control path are executed. There are special instructions to turn execution of instructions on and off based on the provided predicate. An example may look like the following.
 
@@ -53,7 +53,7 @@ The `PRED_NEQ` and `PRED_EQ` are macros for the predication instructions that co
     PRED_EQ(vtid, vtid);
 ```
 
-# Performance
+### Performance
 
 In general all three approaches are not performant compared to straight-line code. In the jump and branch case, the vector cores cannot speculatively issue the branch and must wait for resolution of the PC before fetching instructions. In predication, you are fetching more instructions than you need in some cases. Try to reduce the uses of these constructs as much as possible for the best performance.
 
