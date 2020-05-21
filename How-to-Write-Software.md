@@ -304,7 +304,30 @@ An example of inline assembly to copy the stack pointer before doing the stack s
     "addi sp, %[stackTop], 0\n\t" :: [stackTop] "r" (stackLoc)
   );
 ```
+The above can be done in a loop in cases where the copying might get long:
+```c
+  unsigned long long *spTop = getSpTop(ptid);
+  // // guess the remaining of the part of the frame that might be needed??
+  spTop -= 30;
 
+  unsigned long long stackLoc;
+  unsigned long long temp;
+  #pragma GCC unroll(30)
+  for(int i=0;i<30;i++){
+    asm volatile("ld t0, %[id](sp)\n\t"
+                "sd t0, %[id](%[spad])\n\t"
+                : "=r"(temp)
+                : [id] "i"(i*8), [spad] "r"(spTop));
+  }
+  asm volatile (// save the stack ptr
+      "addi %[dest], sp, 0\n\t"
+      // overwrite stack ptr
+      "addi sp, %[spad], 0\n\t"
+      : [ dest ] "=r"(stackLoc)
+      : [ spad ] "r"(spTop));
+```
+
+Future Optimization: Another issue with the current method, apart from copying the relevant stack addresses before the function call, is the _depth_ of copying. A function only needs to access its arguments on the stack, but we might end up copying way more elements from the stack on scratchpad. Before calling a function with say `n` arguments, some of them are pushed to argument registers `a0-a7` and the rest are pushed on to stack. So the number of arguments pushed on to stack is in the range `[n-7,n]`. To load these arguments the caller function might need to go way back in the stack in some cases, similar to the previous example:`ld	s5,56(sp)`. Hence an optimized way would be to copy over the stack pointer after we have loaded these values and are ready to push them to stack for the function call. This can be done by changing the assembly file directly (or incorporating this in the compiler somehow).
 
 ## Mapping Problem Sizes to Vector Groups
 
