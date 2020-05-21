@@ -322,6 +322,10 @@ The proposed architecture is in a somewhat unique scenario where we can deconfig
 
 To be determined.
 
+## Getting Started
+
+Start by making a manycore version of the kernel using pthreads (no vector, no prefetching). This will form the a great starting point to create the vector version. You also will likely need a manycore version anyway as a baseline and to handle the part of the kernel that doesn't fit nicely on the vector groups.
+
 ## Profiling
 
 The gem5 simulator reports statistic of the simulated run (cycles, llc_misses, etc.) that are useful in comparisons with other simulated systems. These can be found in `path/to/results/stats.txt`. In many kernels the start of time of allocating memory and launching pthreads consumes a significant amount of simulation time. We would like to not record this in our performance statistics especially for smaller kernels. We use custom instructions to turn the statistic monitoring on and off at the boundaries of the critical section of the program. The instructions are encapsulated in the macros `stats_on()` and `stats_off()` from `bind_defs.h`.
