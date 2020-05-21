@@ -326,6 +326,26 @@ To be determined.
 
 Start by making a manycore version of the kernel using pthreads (no vector, no prefetching). This will form the a great starting point to create the vector version. You also will likely need a manycore version anyway as a baseline and to handle the part of the kernel that doesn't fit nicely on the vector groups.
 
+## Performance Tips
+
+In our CPU micro-architecture, stores to main memory are frequently the bottleneck because we have to wait for the acknowledgement from a far away memory. We provide a `STORE_NOACK` macro that specifies a store instruction that does not wait for an ACK from memory before committing. To ensure that all ACKs have been received, the programmers should insert a memory fence. Generally, you just need to do this for each thread before they exit the kernel to make sure they actually finished all of their work (before moving onto another kernel potentially). A fence can be inserted in the usual way.
+
+```c
+  // do computation
+  c = a + b;
+
+  // do store and don't wait for ack
+  STORE_NOACK(c, cPtr, 0);
+
+  // do other computation
+
+  // ensure that all stores have been acknowledged by respective memories
+  asm volatile("fence\n\t");
+
+  // exit kernel
+  return;
+```
+
 ## Profiling
 
 The gem5 simulator reports statistic of the simulated run (cycles, llc_misses, etc.) that are useful in comparisons with other simulated systems. These can be found in `path/to/results/stats.txt`. In many kernels the start of time of allocating memory and launching pthreads consumes a significant amount of simulation time. We would like to not record this in our performance statistics especially for smaller kernels. We use custom instructions to turn the statistic monitoring on and off at the boundaries of the critical section of the program. The instructions are encapsulated in the macros `stats_on()` and `stats_off()` from `bind_defs.h`.
