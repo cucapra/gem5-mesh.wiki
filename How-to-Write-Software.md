@@ -47,7 +47,11 @@ There are two types of cores per vector group: a single scalar core and some num
 
 ### Two Sets of Code
 
-A programmer must write two sets of code: one that will run on the single scalar core and one that will run on all of the vector cores. We have a compiler pass to help facilitate the fusion of these into a single program.
+The kernel function to be run on the architecture needs to be written in a separate file. In the function, the programmer must write 2 sets of code: one that will run on the single scalar core and one that will run on all of the vector cores. Writing 2 sets of code in the same kernel essentially boils down to using 2 sets of variables (for eg: `x_scalar and x_vector) and using `pragma` defined sections to separate the code. We have a compiler pass to help facilitate the fusion of these into a single program binary.
+
+#### Software hacks:
+1. The first line of the kernel must be `VECTOR_EPOCH(mask);` which sets the vector and scalar configurations of the core. From this point onwards, scalar core is responsible for sending instructions to vector core.
+2. The first argument to the kernel should be `mask`. This ensures that it is passed inside the argument register `a0` and there is no stack dependency. 
 
 ### Directing Control
 
