@@ -392,8 +392,11 @@ In our CPU micro-architecture, stores to main memory are frequently the bottlene
 ## Debugging
 
 ### Common errors
-`gem5.opt: build/RVSP/cpu/io/iew.cc:258: void IEW::doWriteback(): Assertion 0 failed.` is a segfault. 
-`panic: Can't create socket:Too many open files !` means that there are too many remote gdb sockets (either you are running a lot of cores or someone else is running a gem5 simulation using some of the system sockets. You can disable remote gdb by using this command line argument when starting gem5 `--remote-gdb-port=0`
+- `gem5.opt: build/RVSP/cpu/io/iew.cc:258: void IEW::doWriteback(): Assertion 0 failed.` is a segfault.
+- `gem5.opt: build/RVSP/mem/ruby/common/NetDest.cc:41: void NetDest::add(MachineID): Assertion `bitIndex(newElement.num) < m_bits[vecIndex
+(newElement)].getSize()' failed.` means that you are trying to access a scratchpad that doesn't exist. Make sure that the number of cores in your gem5 simulation matches the number of cores you compiled your program for. 
+- `panic: Can't create socket:Too many open files !` means that there are too many remote gdb sockets (either you are running a lot of cores or someone else is running a gem5 simulation using some of the system sockets. You can disable remote gdb by using this command line argument when starting gem5 `--remote-gdb-port=0`
+
 ### Remote GDB
 
 Sometimes you can gdb into the software running on top of gem5. But haven't gotten to work with our software yet.
