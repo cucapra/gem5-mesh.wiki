@@ -422,6 +422,8 @@ Consumer pattern:
   consume_tokens(consumer, num_values_to_read, core);
 ```
 
+You should think carefully about the flow of the reduction. Generally you want to send to `coreId / 2`. The cores that don't receive from anyone shouldn't read of it's consumer queue, and the final core to finish the accumulation shouldn't push to its producer queue and instead writeback the final value.
+
 ## Getting Started
 
 Start by making a manycore version of the kernel using pthreads (no vector, no prefetching). This will form the a great starting point to create the vector version. You also will likely need a manycore version anyway as a baseline and to handle the part of the kernel that doesn't fit nicely on the vector groups.
