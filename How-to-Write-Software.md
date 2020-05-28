@@ -365,6 +365,17 @@ We perform reductions in a multi-phase multi-configuration process.
 
 Step 1 follows the typical vector computation workflow. Step 2 requires synchronization between each forwarding path. To do this we use a token queue which ensures that data has arrived from the producer core before the consumer reads it. Token queues are also circular so their memory footprint is low.
 
+We support quickly going in and out of vector mode. You might have the following pattern.
+
+```c
+  // do vector computation (within this function configures and deconfigures from vector mode)
+  int partial_sum = vector_foo();
+
+  // reduction using cores that have partial sums
+  if (active_in_reduction)
+    manycore_reduction(partial_sum, core);
+```
+
 ### Token Queues
 
 A token queue represents a synchronized one-way link between two cores, one taking the role as a producer and the other as a consumer. You should figure out which cores should be linked and initialize the token queues accordingly.
