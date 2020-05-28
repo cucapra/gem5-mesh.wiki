@@ -352,9 +352,64 @@ An obvious, but partial solution is to remove the part of the problem size that 
 
 The proposed architecture is in a somewhat unique scenario where we can deconfigure the vector groups and just use the more flexible manycore to finish the computation. This is preferred over running sequential on a host CPU because the manycore version will be much faster. It also might not a huge issue where we put this work because this unmapped part is likely a small part of the computation, but that may not be true in the case of a multidimensional kernel and you might have overhangs at the end of each row.
 
-## Reductions
+## Parallel Reductions
 
-To be determined.
+A reduction is an operation that aggregates disparate data into a single location where some scalar operation can be performed. Reductions are an important computational primitive in parallel architectures. Examples include sum and dot product. Reductions are further complicated in architectures operation with a concept of groups (i.e., GPU, us, etc..) because these internally synchronized groups needs to synchronize globally.
+
+We perform reductions in a multi-phase multi-configuration process.
+
+1) Perform any local computation in vector mode to increase performance and energy-efficiency. In dot product this would be to do element-wise multiply and accumulate a local/partial sum.
+2) Deconfigure back to manycore mode and have cores forward their data to other cores to do the reduction. This is like a dataflow operation. Each core that receives data will combine the input partial sums to another partial sum.
+3) The final core to receive data will produce the final sum and writeback the data.
+4) Repeat step 1 as needed.
+
+Step 1 follows the typical vector computation workflow. Step 2 requires synchronization between each forwarding path. To do this we use a token queue which ensures that data has arrived from the producer core before the consumer reads it. Token queues are also circular so their memory footprint is low.
+
+### Token Queues
+
+A token queue represents a synchronized one-way link between two cores, one taking the role as a producer and the other as a consumer. You should figure out which cores should be linked and initialize the token queues accordingly.
+
+```c
+  int core = ;
+  
+  // each core has a synchronized input and output link using token queues
+  token_queue_t consumer;
+  token_queue_t producer;
+
+  // figure out which tid to pair with
+  int pair_core = foo(core);
+
+  // put the consumer token queue in scratchpad memory with a specified backing buffer size
+  init_token_queue_consumer(consumer_spad_loc, size, core, &consumer);
+  // put the producer token queue in scracthpad memory and link it to the consumer queue in the pair_core
+  init_token_queue_producer(producer_spad_loc, consumer_spad_loc, size, core, pair_core , &producer);
+
+  // barrier to make sure queues are setup before execution (only have to barrier now and never during execution even among multiple functions)
+  pthread_barrier_wait(&start_barrier);
+```
+
+Once initialized the producer and consumer have been initialized, you should use the token queue API to safely pull and push values from the token queues.
+
+Producer pattern:
+
+```c
+  // producer, waits for space in consumer, writes tokens (remote stores), and informs consumer that new tokens are available
+  int num_values_to_write = 1;
+  int token_offset = wait_tokens_producer(prod, num_tokens_to_write, core);
+  set_token(prod, sum, token_offset, core);
+  produce_tokens(prod, num_tokens_to_write, core);
+```
+
+Consumer pattern:
+
+```c
+  // consumer, waits for tokens, reads tokens, and frees token
+  int num_values_to_read = 1;
+  int token_offset = wait_tokens_consumer(consumer, num_values_to_read, core);
+  int *data0 = (int*)get_token(consumer, token_offset, core);
+  sum += data0[0];
+  consume_tokens(consumer, num_values_to_read, core);
+```
 
 ## Getting Started
 
