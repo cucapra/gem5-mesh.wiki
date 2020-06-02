@@ -1,10 +1,10 @@
-# Documentation for Trilliasm
-
+## Table of Contents
 The structure of this document is as follows:
-1. Intro code example
+1. Quickstart Code Example
 2. Description of Trilliasm language constructs and their semantics
 3. Gluer rationale/behavior
 
+## Quickstart Example
 To get started quickly with Trilliasm, it's easiest to take a look at the documented code example below.
 
 ```c
@@ -118,13 +118,21 @@ void my_kernel(int mask) {
 }
 ```
 ## Trilliasm Language Features
-* #define SCALAR/VECTOR_CORE directives to separate vector and scalar code
-* Marking Vissue Blocks with Trilliasm Delimiters and Gluepoints
+* Use `#define SCALAR/VECTOR_CORE` directives to separate vector and scalar code
+* Mark Vissue Blocks with Trilliasm **Delimiters** and **Gluepoints**
+  
   Contiguous statements can be named and grouped into a vissue-able (vissue) block by means of Trilliasm Delimiters.
   There are 3 kinds of delimiters:
     * `until_next`: groups all statements following the delimiter until the next delimiter (of any kind) is found.
     * `begin`/`end`: groups all statements after `begin` and before `end` delimiters. (Note: expected feature release date: 6/2)
     * `return`: a special delimiters that MUST be placed before both the scalar and vector return statements.
-  Delimiter syntax: `asm("trillium vissue_delim /*delim-kind*/ /*vissue block name*/")
+
+  Delimiter syntax: `asm("trillium vissue_delim /*delim-kind*/ /*vissue block name*/")`
 
   For each vissue block, there must be a corresponding `glue_point` within the "vissue label" (i.e., the argument to `ISSUE_VINST`) of the same name.
+
+  Some notes on delimiters:
+    * the semantics of the first delimiter is slightly different: it incorporates not only the assembly corresponding to the contained vissue block, but also any "setup" assembly code that might be generated before it.
+    * The `return` delimiter marks the assembly code corresponding to the `return` C statement, excluding the jump to the return address. This corresponds to "stack cleanup" code, and must be executed right before DEVEC.
+    * As of this first version of Trilliasm, only the vector vissue block must be called explicitly before DEVEC. The scalar `return` delimiter must never be explicitly vissued, since the gluer will implicitly call it for you right before the DEVEC. (and after the vector `return` block, though the order doesn't matter).
+    * Although the same vissue block name can be used, the last defined one of that name will override all of them. To avoid confusion, define vissue blocks exactly once, in the most natural place (e.g., the steady-state loop in the [three phase prefetch loop](http://adriansampson.net/notes/36116qn9y3sg/)).
