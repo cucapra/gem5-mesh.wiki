@@ -124,7 +124,9 @@ void my_kernel(int mask) {
   Contiguous statements can be named and grouped into a vissue-able (vissue) block by means of Trilliasm Delimiters.
   There are 3 kinds of delimiters:
     * `until_next`: groups all statements following the delimiter until the next delimiter (of any kind) is found.
-    * `begin`/`end`: groups all statements after `begin` and before `end` delimiters. (Note: expected feature release date: 6/2)
+    * `begin`/`end`: groups all statements after `begin` and before `end` delimiters.
+      * all code blocks after an `end` delimiter and before any other delimiter are assigned a vissue key of the form `trillium_junkn` (e.g., `trillium_junk0`, `trillium_junk1`.., etc, in order of appearance).
+      * these code blocks are vissue-able just like any other code block.
     * `return`: a special delimiters that MUST be placed before both the scalar and vector return statements.
 
   Delimiter syntax: `asm("trillium vissue_delim /*delim-kind*/ /*vissue block name*/")`
