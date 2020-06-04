@@ -113,7 +113,7 @@ void my_kernel(int mask) {
   #elif defined VECTOR
   
   // mark vector stack cleanup assembly
-  asm("vector return");
+  asm("trillium vissue_delim return vector_return");
   return;
 }
 ```
