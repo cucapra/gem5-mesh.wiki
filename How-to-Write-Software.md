@@ -457,7 +457,11 @@ In our CPU micro-architecture, stores to main memory are frequently the bottlene
   // exit kernel
   return;
 ```
+### Early REMEM
 
+Try to move vector block `remem` as early as possible (i.e., right after done accessing scratchpad frame data).
+
+A frame cannot start until previous `remem` has committed. This is so it knows how many tokens are actually available. If you have `remem` as the last instruction in the vector block then there can be non-trivial stalling of frame due to it in the pipeline.
 
 ## Debugging
 
