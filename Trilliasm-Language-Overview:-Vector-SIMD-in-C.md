@@ -86,3 +86,4 @@ Here are somethings to do to get GCC to emit predictable enough code that Trilli
 
 - Use `-fno-reorder-blocks`. The Trilliasm Makefile snippet does this by default.
 - In the vector code, use `do { ... } while (black_hole);` for "replacement" loops. (Using plain `while` loops interacts poorly with `-fno-reorder-blocks`.)
+- Do not put code before VECTOR_EPOCH
