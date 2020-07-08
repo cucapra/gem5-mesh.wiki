@@ -15,6 +15,9 @@ void tril_template_vec(int mask)
     //this template uses separate scalar and vector code blocks but they can be interspersed as well as shown here
     //https://github.com/cucapra/gem5-mesh/wiki/Trilliasm-Language-Overview:-Vector-SIMD-in-C
 
+    // DO NOT PUT ANY CODE BEFORE VECTOR_EPOCH.
+    // any values you want the scalar and vector cores to have in common must be computed before entering this function
+
     #ifdef SCALAR_CORE
     VECTOR_EPOCH(mask);
 
