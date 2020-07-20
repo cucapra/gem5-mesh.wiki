@@ -87,3 +87,12 @@ Here are somethings to do to get GCC to emit predictable enough code that Trilli
 - Use `-fno-reorder-blocks`. The Trilliasm Makefile snippet does this by default.
 - In the vector code, use `do { ... } while (black_hole);` for "replacement" loops. (Using plain `while` loops interacts poorly with `-fno-reorder-blocks`.)
 - Do not put code before VECTOR_EPOCH
+- If you see errors like `glue point vector_return is missing a label` and the label exists in code, then it is likely gcc is duplicating the labels. To resolve this put `exit(1);` between each glue point like example below.
+```c
+vec_body_init_label:
+  asm("trillium glue_point vec_body_init");
+  exit(1);
+vec_body_label:
+  asm("trillium glue_point vec_body");
+  exit(1);
+```
