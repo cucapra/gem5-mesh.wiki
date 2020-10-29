@@ -482,3 +482,7 @@ Sometimes you can gdb into the software running on top of gem5. But haven't gott
 - set remote Z-packet on
 - target remote 127.0.0.1:7000
 - c
+
+If gem5 is running in docker:
+- `ip addr show eth0` will provide ip address, `docker_ip`  of docker
+- Use this when connecting from other terminal `target remote docker_ip:7000`
