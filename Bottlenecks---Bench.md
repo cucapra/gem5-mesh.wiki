@@ -1,7 +1,7 @@
 Bottlenecks per bench.
 
 Gemm/2mm/3mm
-  - Scalar core too much work, terrible vector core util. Would like to do longlines, but not obviously mappable.
+  - Vector pipeline stalls.
 
 Fdtd2d
   - Router stalls and frame stalls --> trying to increase fetch width 8->16
